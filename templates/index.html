@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Urban Hazard Detection System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f5f6fa; color: #222; }
+
+        header {
+            background: linear-gradient(135deg, #1a3c6e, #2563eb);
+            color: white; padding: 1.5rem 2rem;
+            display: flex; align-items: center; gap: 1rem;
+        }
+        header h1 { font-size: 1.4rem; font-weight: 600; }
+        header p { font-size: 0.85rem; opacity: 0.85; margin-top: 2px; }
+
+        .container { max-width: 860px; margin: 2rem auto; padding: 0 1.5rem; }
+
+        .upload-card {
+            background: white; border-radius: 12px;
+            padding: 2rem; border: 2px dashed #cbd5e1;
+            text-align: center; transition: border-color 0.2s;
+            cursor: pointer;
+        }
+        .upload-card:hover, .upload-card.dragover { border-color: #2563eb; }
+        .upload-card .icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+        .upload-card h2 { font-size: 1.1rem; margin-bottom: 0.4rem; }
+        .upload-card p { color: #64748b; font-size: 0.9rem; }
+        #file-input { display: none; }
+
+        .preview-wrap { margin-top: 1rem; display: none; }
+        .preview-wrap img { max-height: 280px; border-radius: 8px; object-fit: contain; }
+
+        .btn {
+            display: inline-block; margin-top: 1.2rem;
+            background: #2563eb; color: white;
+            padding: 0.65rem 2rem; border-radius: 8px;
+            border: none; font-size: 0.95rem; cursor: pointer;
+            transition: background 0.15s;
+        }
+        .btn:hover { background: #1d4ed8; }
+        .btn:disabled { background: #93c5fd; cursor: not-allowed; }
+
+        /* Result card */
+        .result-card {
+            background: white; border-radius: 12px;
+            margin-top: 1.5rem; overflow: hidden;
+            display: none; box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+        .result-header {
+            padding: 1.2rem 1.5rem; color: white;
+            display: flex; align-items: center; gap: 0.75rem;
+        }
+        .result-header .badge {
+            background: rgba(255,255,255,0.2);
+            padding: 0.2rem 0.7rem; border-radius: 20px;
+            font-size: 0.75rem; font-weight: 600; letter-spacing: 0.5px;
+        }
+        .result-body { padding: 1.5rem; }
+        .result-body h3 { font-size: 1.05rem; margin-bottom: 1rem; color: #374151; }
+
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+        .info-item { background: #f8fafc; border-radius: 8px; padding: 0.75rem 1rem; }
+        .info-item .label { font-size: 0.75rem; color: #64748b; margin-bottom: 0.25rem; }
+        .info-item .value { font-size: 0.9rem; font-weight: 500; color: #1e293b; }
+
+        .confidence-bar-wrap { margin: 1rem 0; }
+        .confidence-bar-wrap .label-row {
+            display: flex; justify-content: space-between;
+            font-size: 0.8rem; color: #64748b; margin-bottom: 4px;
+        }
+        .bar-bg { background: #e2e8f0; border-radius: 20px; height: 8px; overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 20px; transition: width 0.6s ease; }
+
+        .action-box {
+            margin-top: 1rem; padding: 0.9rem 1rem;
+            background: #eff6ff; border-left: 4px solid #2563eb;
+            border-radius: 4px; font-size: 0.9rem; color: #1e40af;
+        }
+
+        .spinner {
+            display: none; margin: 1.5rem auto;
+            width: 36px; height: 36px; border: 3px solid #e2e8f0;
+            border-top-color: #2563eb; border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .error-msg {
+            display: none; background: #fef2f2; color: #b91c1c;
+            border-radius: 8px; padding: 0.9rem 1.2rem; margin-top: 1rem;
+        }
+
+        .all-scores { margin-top: 1.2rem; }
+        .all-scores h4 { font-size: 0.85rem; color: #64748b; margin-bottom: 0.6rem; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div>🏙️</div>
+    <div>
+        <h1>Urban Hazard Detection System</h1>
+        <p>AI-powered infrastructure monitoring for smart cities</p>
+    </div>
+</header>
+
+<div class="container">
+    <!-- Upload Card -->
+    <div class="upload-card" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <div class="icon">📷</div>
+        <h2>Upload Hazard Image</h2>
+        <p>Click to browse or drag & drop a photo here</p>
+        <p style="margin-top:6px; font-size:0.8rem;">Supports: JPG, PNG, WebP</p>
+        <input type="file" id="file-input" accept="image/*">
+        <div class="preview-wrap" id="preview-wrap">
+            <img id="preview-img" src="" alt="Preview">
+        </div>
+        <button class="btn" id="analyze-btn" style="display:none" onclick="analyzeImage(event)">
+            Analyze Hazard
+        </button>
+    </div>
+
+    <!-- Spinner -->
+    <div class="spinner" id="spinner"></div>
+
+    <!-- Error message -->
+    <div class="error-msg" id="error-msg"></div>
+
+    <!-- Result -->
+    <div class="result-card" id="result-card">
+        <div class="result-header" id="result-header">
+            <div>
+                <div style="font-size:0.8rem;opacity:0.85">Detected Hazard</div>
+                <div style="font-size:1.3rem;font-weight:600" id="hazard-title"></div>
+            </div>
+            <div class="badge" id="priority-badge"></div>
+        </div>
+        <div class="result-body">
+            <div class="confidence-bar-wrap">
+                <div class="label-row">
+                    <span>Confidence</span>
+                    <span id="confidence-pct"></span>
+                </div>
+                <div class="bar-bg">
+                    <div class="bar-fill" id="confidence-bar" style="width:0%;background:#2563eb"></div>
+                </div>
+            </div>
+
+            <h3>🏢 Assigned Department</h3>
+            <div class="info-grid">
+                <div class="info-item">
+                    <div class="label">Department</div>
+                    <div class="value" id="dept-name"></div>
+                </div>
+                <div class="info-item">
+                    <div class="label">Email</div>
+                    <div class="value" id="dept-email"></div>
+                </div>
+                <div class="info-item">
+                    <div class="label">Phone</div>
+                    <div class="value" id="dept-phone"></div>
+                </div>
+                <div class="info-item">
+                    <div class="label">Priority Level</div>
+                    <div class="value" id="dept-priority"></div>
+                </div>
+            </div>
+
+            <div class="action-box" id="action-box"></div>
+
+            <div class="all-scores">
+                <h4>All hazard scores</h4>
+                <div id="scores-list"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let selectedFile = null;
+
+// File input change
+document.getElementById('file-input').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (file) handleFile(file);
+    e.stopPropagation();
+});
+
+// Drag & drop
+const dropZone = document.getElementById('drop-zone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+});
+
+function handleFile(file) {
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        document.getElementById('preview-img').src = e.target.result;
+        document.getElementById('preview-wrap').style.display = 'block';
+        document.getElementById('analyze-btn').style.display = 'inline-block';
+        document.getElementById('result-card').style.display = 'none';
+        document.getElementById('error-msg').style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+}
+
+function analyzeImage(e) {
+    e.stopPropagation();
+    if (!selectedFile) return;
+
+    const btn = document.getElementById('analyze-btn');
+    btn.disabled = true;
+    btn.textContent = 'Analyzing...';
+    document.getElementById('spinner').style.display = 'block';
+    document.getElementById('result-card').style.display = 'none';
+    document.getElementById('error-msg').style.display = 'none';
+
+    const formData = new FormData();
+    formData.append('image', selectedFile);
+
+    fetch('/predict', { method: 'POST', body: formData })
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('spinner').style.display = 'none';
+            btn.disabled = false;
+            btn.textContent = 'Analyze Hazard';
+
+            if (data.error) {
+                showError(data.error);
+                return;
+            }
+            showResult(data);
+        })
+        .catch(err => {
+            document.getElementById('spinner').style.display = 'none';
+            btn.disabled = false;
+            btn.textContent = 'Analyze Hazard';
+            showError('Server error. Make sure Flask is running.');
+        });
+}
+
+function showResult(data) {
+    document.getElementById('hazard-title').textContent = data.hazard_type;
+    document.getElementById('result-header').style.background = data.color;
+    document.getElementById('priority-badge').textContent = data.priority;
+    document.getElementById('confidence-pct').textContent = data.confidence + '%';
+    document.getElementById('confidence-bar').style.width = data.confidence + '%';
+    document.getElementById('confidence-bar').style.background = data.color;
+    document.getElementById('dept-name').textContent = data.department;
+    document.getElementById('dept-email').textContent = data.contact;
+    document.getElementById('dept-phone').textContent = data.phone;
+    document.getElementById('dept-priority').textContent = data.priority;
+    document.getElementById('action-box').textContent = '✅ ' + data.action;
+
+    // All scores bars
+    const scoresList = document.getElementById('scores-list');
+    scoresList.innerHTML = '';
+    Object.entries(data.all_scores).sort((a,b) => b[1]-a[1]).forEach(([cls, score]) => {
+        scoresList.innerHTML += `
+            <div style="margin-bottom:6px">
+                <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:#64748b;margin-bottom:2px">
+                    <span>${cls.replace(/_/g,' ')}</span><span>${score}%</span>
+                </div>
+                <div class="bar-bg">
+                    <div class="bar-fill" style="width:${score}%;background:#94a3b8"></div>
+                </div>
+            </div>`;
+    });
+
+    document.getElementById('result-card').style.display = 'block';
+}
+
+function showError(msg) {
+    const el = document.getElementById('error-msg');
+    el.textContent = '⚠️ ' + msg;
+    el.style.display = 'block';
+}
+</script>
+</body>
+</html>

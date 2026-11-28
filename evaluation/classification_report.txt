@@ -1,0 +1,14 @@
+URBAN HAZARD DETECTION EVALUATION
+
+Test Images: 187
+Accuracy: 98.40%
+
+              precision    recall  f1-score   support
+
+     garbage       0.99      0.97      0.98        72
+open_manhole       0.97      1.00      0.99        70
+     pothole       1.00      0.98      0.99        45
+
+    accuracy                           0.98       187
+   macro avg       0.99      0.98      0.98       187
+weighted avg       0.98      0.98      0.98       187
